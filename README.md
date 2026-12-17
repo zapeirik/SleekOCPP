@@ -66,12 +66,21 @@ The same settings can be put in `~/Library/Preferences/SleekOCPP/sleekocpp.ini` 
 
 ## The GUI
 
-- **List:** all chargers ever seen, with connection state and per connector status (colored).
+- **List:** all chargers ever seen, with connection state and per connector status (status dot next to the text).
 - **Messages tab:** every OCPP frame of the selected charger, newest first, with the selected frame as formatted JSON. The **Filter** menu hides or shows messages per action (requests and their responses together), e.g. show only StartTransaction and StopTransaction.
-  The **Prune** menu cleans up the log in two steps: *Delete messages...* hides messages matching charger, message types, call types (Call/CallResult/CallError) and/or "older than" a date (with confirmation); *Remove deleted from database...* then erases the hidden ones for good, for this charger or all (with confirmation).
+  The **Prune** menu cleans up the log in two steps: *Delete messages…* hides messages matching charger, message types, call types (Call/CallResult/CallError) and/or "older than" a date (with confirmation); *Remove deleted from database…* then erases the hidden ones for good, for this charger or all (with confirmation).
 - **Configuration tab:** read all keys (GetConfiguration), double-click a value to change it (ChangeConfiguration), set keys that are not listed.
 - **Control tab:** start charging (idTag typed per start), stop charging, SetChargingProfile (single-period limit), clear profiles, Reset, TriggerMessage and raw messages.
 - **Transactions tab (per charger):** whole transaction history of the selected charger, sortable. The top-level **Transactions** tab next to *Chargers* shows all chargers. Energy is meterStop − meterStart in Wh as reported. Selecting a row shows its details under the grid: a summary and every meter value reported for it (periodic MeterValues and the `transactionData` of StopTransaction, marked in the Source column) with the interval since the previous sample of the same measurand, plus min/average/max interval.
+
+### Look and feel
+
+The GUI follows the Zaptec brand guidelines (brand.zaptec.com). Everything lives in `src/gui/Theme.*`: palette, font stack and one application style sheet. Zaptec Green is the main surface (header, selection, empty states), Black carries text, and Orange marks only the one primary action of a view (`Theme::setPrimary`). Never put white or orange text on green.
+
+- **Logo:** the official black logo from brand.zaptec.com is in `assets/brand/zaptec-logo.svg` and compiled into the app. Use it as supplied; never redraw it. Without the file the header shows a labelled placeholder.
+- **Font:** Söhne is used when it is installed on the computer (Linux: `~/.local/share/fonts`, macOS: Font Book). It is licensed per user, so it is not in the repository or the app. Without it, Segoe UI or the system font is used.
+- **Title bar:** the green header is the title bar (`src/gui/WindowChrome.*`). On Linux and Windows the window is frameless and the header has its own minimise / maximise / close buttons; drag the header to move, double-click it to maximise, drag the window edges to resize. On macOS (Qt 6.9+) the native window buttons sit on the green header. Set `SLEEKOCPP_NATIVE_TITLEBAR=1` to get the system title bar back.
+- `src/gui/theme/*.png` are the arrow images used by the style sheet.
 
 ## REST API
 

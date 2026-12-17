@@ -13,6 +13,7 @@
 #include "core/CentralSystem.h"
 #include "core/ChargePointCommands.h"
 #include "core/db/Database.h"
+#include "gui/Theme.h"
 
 namespace {
 enum Column { KeyColumn, ValueColumn, AccessColumn, UpdatedColumn };
@@ -22,12 +23,15 @@ ChargePointConfigurationWidget::ChargePointConfigurationWidget(CentralSystem *ce
     : QWidget(parent), m_cs(centralSystem)
 {
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 12, 0, 0);
+    layout->setSpacing(8);
 
     auto *top = new QHBoxLayout;
     m_filter = new QLineEdit(this);
-    m_filter->setPlaceholderText("Filter keys...");
+    m_filter->setPlaceholderText("Filter keys");
     m_filter->setClearButtonEnabled(true);
     m_read = new QPushButton("Read from charger", this);
+    Theme::setPrimary(m_read);
     top->addWidget(m_filter, 1);
     top->addWidget(m_read);
     layout->addLayout(top);
@@ -54,6 +58,7 @@ ChargePointConfigurationWidget::ChargePointConfigurationWidget(CentralSystem *ce
     layout->addLayout(bottom);
 
     m_result = new QLabel(this);
+    m_result->setObjectName("configurationResult");
     m_result->setWordWrap(true);
     layout->addWidget(m_result);
 
@@ -79,7 +84,7 @@ ChargePointConfigurationWidget::ChargePointConfigurationWidget(CentralSystem *ce
 void ChargePointConfigurationWidget::setChargePoint(const QString &chargePointId)
 {
     m_id = chargePointId;
-    m_result->clear();
+    Theme::clearOutcome(m_result);
     m_read->setEnabled(!m_id.isEmpty());
     reload();
 }
@@ -126,7 +131,7 @@ void ChargePointConfigurationWidget::readFromCharger()
 {
     if (m_id.isEmpty())
         return;
-    showResult("Reading configuration...", true);
+    showResult("Reading configuration…", true);
     QPointer<ChargePointConfigurationWidget> self(this);
     m_cs->commands()->getConfiguration(m_id, {}, [self](const CallOutcome &o) {
         if (!self)
@@ -158,6 +163,5 @@ void ChargePointConfigurationWidget::changeKey(const QString &key, const QString
 
 void ChargePointConfigurationWidget::showResult(const QString &text, bool ok)
 {
-    m_result->setStyleSheet(ok ? "color: #2ea043;" : "color: #d73a49;");
-    m_result->setText(text);
+    Theme::showOutcome(m_result, text, ok);
 }

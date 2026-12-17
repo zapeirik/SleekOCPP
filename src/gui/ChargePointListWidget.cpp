@@ -1,7 +1,5 @@
 #include "ChargePointListWidget.h"
 
-#include <QApplication>
-#include <QColor>
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QLabel>
@@ -11,10 +9,12 @@
 #include <QVBoxLayout>
 
 #include "core/ChargePointModel.h"
+#include "gui/Theme.h"
 
 namespace {
 
-/// Sorts the model and adds colors (the core model has no GUI dependencies, so colors live here).
+/// Sorts the model and adds status dots and colours (the core model has no GUI dependencies, so they live here).
+/// Status is never shown by colour alone: the dot sits next to the status text.
 class ColoringProxy : public QSortFilterProxyModel
 {
 public:
@@ -22,34 +22,40 @@ public:
 
     QVariant data(const QModelIndex &index, int role) const override
     {
-        if (role != Qt::ForegroundRole || !index.isValid())
+        if ((role != Qt::ForegroundRole && role != Qt::DecorationRole) || !index.isValid())
             return QSortFilterProxyModel::data(index, role);
 
         const bool connected = QSortFilterProxyModel::data(index, ChargePointModel::ConnectedRole).toBool();
-        const QColor muted = QApplication::palette().color(QPalette::Disabled, QPalette::Text);
+        const QString status = QSortFilterProxyModel::data(index, ChargePointModel::StatusRole).toString();
 
-        if (index.column() == ChargePointModel::ConnectionColumn)
-            return connected ? QColor(46, 160, 67) : muted;
+        if (role == Qt::DecorationRole) {
+            if (index.column() == ChargePointModel::ConnectionColumn)
+                return Theme::dot(connected ? Theme::Dot::Connected : Theme::Dot::Disconnected);
+            if (index.column() == ChargePointModel::StatusColumn && connected && !status.isEmpty())
+                return Theme::dot(statusDot(status));
+            return {};
+        }
+
         if (!connected)
-            return muted;
-        if (index.column() == ChargePointModel::StatusColumn)
-            return statusColor(QSortFilterProxyModel::data(index, ChargePointModel::StatusRole).toString());
+            return Theme::DarkGrey;
+        if (index.column() == ChargePointModel::StatusColumn && status.contains("Faulted"))
+            return Theme::Error;
         return {};
     }
 
 private:
-    /// Color for the most important status in the text (a multi-connector text mixes statuses).
-    static QVariant statusColor(const QString &status)
+    /// Dot for the most important status in the text (a multi-connector text mixes statuses).
+    static Theme::Dot statusDot(const QString &status)
     {
         if (status.contains("Faulted"))
-            return QColor(215, 58, 73);
+            return Theme::Dot::Faulted;
         if (status.contains("Unavailable"))
-            return QColor(210, 140, 0);
+            return Theme::Dot::Unavailable;
         if (status.contains("Charging"))
-            return QColor(30, 120, 220);
+            return Theme::Dot::Charging;
         if (status.contains("Available"))
-            return QColor(46, 160, 67);
-        return {};
+            return Theme::Dot::Available;
+        return Theme::Dot::Busy; // Preparing, Suspended*, Finishing, Reserved
     }
 };
 
@@ -66,7 +72,6 @@ ChargePointListWidget::ChargePointListWidget(ChargePointModel *model, const QStr
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_table->setAlternatingRowColors(true);
     m_table->setSortingEnabled(true);
     m_table->sortByColumn(ChargePointModel::IdColumn, Qt::AscendingOrder);
     m_table->verticalHeader()->hide();
@@ -74,8 +79,11 @@ ChargePointListWidget::ChargePointListWidget(ChargePointModel *model, const QStr
     m_table->setShowGrid(false);
 
     auto *hint = new QLabel(emptyHint, this);
+    hint->setObjectName("emptyHint");
+    hint->setProperty("role", "emptyState");
     hint->setAlignment(Qt::AlignCenter);
-    hint->setEnabled(false); // muted look
+    hint->setWordWrap(true);
+    hint->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
     m_pages = new QStackedWidget(this);
     m_pages->addWidget(hint);

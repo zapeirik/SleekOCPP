@@ -1,8 +1,6 @@
 #include "gui/ChargePointDetailWidget.h"
 
 #include <QFont>
-#include <QFontDatabase>
-#include <QGuiApplication>
 #include <QFormLayout>
 #include <QHeaderView>
 #include <QHBoxLayout>
@@ -21,6 +19,7 @@
 #include "core/CentralSystem.h"
 #include "core/db/Database.h"
 #include "gui/MessagePruneDialog.h"
+#include "gui/Theme.h"
 
 namespace {
 
@@ -39,6 +38,13 @@ const QStringList kKnownActions = {
 QString timeText(const QDateTime &t)
 {
     return t.isValid() ? t.toLocalTime().toString("yyyy-MM-dd HH:mm:ss") : QStringLiteral("-");
+}
+
+QLabel *fieldLabel(const QString &text)
+{
+    auto *l = new QLabel(text);
+    l->setProperty("role", "fieldLabel");
+    return l;
 }
 
 QLabel *valueLabel()
@@ -61,24 +67,28 @@ ChargePointDetailWidget::ChargePointDetailWidget(CentralSystem *centralSystem, Q
     : QWidget(parent), m_cs(centralSystem)
 {
     auto *outer = new QVBoxLayout(this);
-    m_hint = new QLabel("Select a charge point to see details.", this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    m_hint = new QLabel("Select a charge point to see its details.", this);
+    m_hint->setProperty("role", "emptyState");
     m_hint->setAlignment(Qt::AlignCenter);
-    m_hint->setStyleSheet("color: gray;");
     outer->addWidget(m_hint);
 
     m_content = new QWidget(this);
+    Theme::makeCard(m_content);
     outer->addWidget(m_content);
     auto *layout = new QVBoxLayout(m_content);
-    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setContentsMargins(20, 16, 20, 16);
 
     m_title = new QLabel(m_content);
-    QFont f = m_title->font();
-    f.setPointSizeF(f.pointSizeF() * 1.4);
-    f.setBold(true);
-    m_title->setFont(f);
+    m_title->setProperty("role", "title");
+    m_title->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(m_title);
+    layout->addSpacing(4);
 
     m_form = new QFormLayout;
+    m_form->setHorizontalSpacing(24);
+    m_form->setVerticalSpacing(6);
+    m_form->setLabelAlignment(Qt::AlignLeft);
     m_identity = valueLabel();
     m_connection = valueLabel();
     m_heartbeat = valueLabel();
@@ -87,15 +97,16 @@ ChargePointDetailWidget::ChargePointDetailWidget(CentralSystem *centralSystem, Q
     m_disconnected = valueLabel();
     m_connectors = valueLabel();
     m_transaction = valueLabel();
-    m_form->addRow("Charger", m_identity);
-    m_form->addRow("Connection", m_connection);
-    m_form->addRow("Connectors", m_connectors);
-    m_form->addRow("Last transaction", m_transaction);
-    m_form->addRow("Last heartbeat", m_heartbeat);
-    m_form->addRow("Last meter value", m_meterValue);
-    m_form->addRow("Last connected", m_connected);
-    m_form->addRow("Last disconnected", m_disconnected);
+    m_form->addRow(fieldLabel("Charger"), m_identity);
+    m_form->addRow(fieldLabel("Connection"), m_connection);
+    m_form->addRow(fieldLabel("Connectors"), m_connectors);
+    m_form->addRow(fieldLabel("Last transaction"), m_transaction);
+    m_form->addRow(fieldLabel("Last heartbeat"), m_heartbeat);
+    m_form->addRow(fieldLabel("Last meter value"), m_meterValue);
+    m_form->addRow(fieldLabel("Last connected"), m_connected);
+    m_form->addRow(fieldLabel("Last disconnected"), m_disconnected);
     layout->addLayout(m_form);
+    layout->addSpacing(16);
 
     // Messages tab: frame list on top, selected frame as JSON below.
     m_messages = new QTableWidget(0, 4, this);
@@ -109,11 +120,12 @@ ChargePointDetailWidget::ChargePointDetailWidget(CentralSystem *centralSystem, Q
     m_messageText = new QPlainTextEdit(this);
     m_messageText->setObjectName("messageText");
     m_messageText->setReadOnly(true);
-    { QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont); mono.setPointSizeF(QGuiApplication::font().pointSizeF()); m_messageText->setFont(mono); }
+    m_messageText->setFont(Theme::monoFont());
     auto *split = new QSplitter(Qt::Vertical, this);
     auto *messagesPage = new QWidget(this);
     auto *messagesLayout = new QVBoxLayout(messagesPage);
-    messagesLayout->setContentsMargins(0, 0, 0, 0);
+    messagesLayout->setContentsMargins(0, 12, 0, 0);
+    messagesLayout->setSpacing(8);
     auto *filterRow = new QHBoxLayout;
     m_filterButton = new QToolButton(messagesPage);
     m_filterButton->setObjectName("messageFilterButton");
@@ -123,12 +135,13 @@ ChargePointDetailWidget::ChargePointDetailWidget(CentralSystem *centralSystem, Q
     filterRow->addWidget(m_filterButton);
     auto *pruneButton = new QToolButton(messagesPage);
     pruneButton->setObjectName("messagePruneButton");
-    pruneButton->setText("Prune   ");
+    pruneButton->setText("Prune");
     pruneButton->setPopupMode(QToolButton::InstantPopup);
     auto *pruneMenu = new QMenu(pruneButton);
-    connect(pruneMenu->addAction("Delete messages..."), &QAction::triggered, this, &ChargePointDetailWidget::promptDeleteMessages);
-    connect(pruneMenu->addAction("Remove deleted from database..."), &QAction::triggered, this, &ChargePointDetailWidget::promptPurgeMessages);
+    connect(pruneMenu->addAction("Delete messages…"), &QAction::triggered, this, &ChargePointDetailWidget::promptDeleteMessages);
+    connect(pruneMenu->addAction("Remove deleted from database…"), &QAction::triggered, this, &ChargePointDetailWidget::promptPurgeMessages);
     pruneButton->setMenu(pruneMenu);
+    filterRow->addSpacing(8);
     filterRow->addWidget(pruneButton);
     filterRow->addStretch(1);
     messagesLayout->addLayout(filterRow);
@@ -256,10 +269,8 @@ void ChargePointDetailWidget::showSelectedMessage()
 /// Label of the filter button: tells how many message actions are hidden.
 void ChargePointDetailWidget::updateFilterButton()
 {
-    // Trailing spaces keep the menu arrow away from the text.
-    m_filterButton->setText((m_hiddenActions.isEmpty() ? QStringLiteral("Filter: all messages")
-                                                       : QString("Filter: %1 hidden").arg(m_hiddenActions.size()))
-                            + QStringLiteral("   "));
+    m_filterButton->setText(m_hiddenActions.isEmpty() ? QStringLiteral("Filter: all messages")
+                                                      : QString("Filter: %1 hidden").arg(m_hiddenActions.size()));
 }
 
 /// Known OCPP 1.6 actions plus any other action seen for this charger, sorted.

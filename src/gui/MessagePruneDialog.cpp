@@ -16,6 +16,8 @@ MessagePruneDialog::MessagePruneDialog(Database *db, const QString &chargePointI
 {
     setWindowTitle("Delete messages");
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(24, 24, 24, 16);
+    layout->setSpacing(16);
     layout->addWidget(new QLabel("Choose which messages to delete. Leave a group empty to not restrict by it.\n"
                                  "Deleted messages are hidden at once and can be removed from the database afterwards."));
     auto *form = new QFormLayout;
@@ -63,7 +65,7 @@ MessagePruneDialog::MessagePruneDialog(Database *db, const QString &chargePointI
     layout->addWidget(m_count);
 
     m_buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
-    m_buttons->addButton("Delete...", QDialogButtonBox::AcceptRole)->setObjectName("pruneDelete");
+    m_buttons->addButton("Delete…", QDialogButtonBox::AcceptRole)->setObjectName("pruneDelete");
     connect(m_buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(m_buttons);

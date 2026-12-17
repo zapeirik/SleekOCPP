@@ -1,8 +1,10 @@
+#include <QApplication>
 #include <QJsonArray>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QPixmap>
 #include <QPushButton>
 #include <QComboBox>
 #include <QListWidget>
@@ -26,6 +28,7 @@
 #include "gui/ChargePointListWidget.h"
 #include "gui/MainWindow.h"
 #include "gui/MessagePruneDialog.h"
+#include "gui/Theme.h"
 #include "gui/TransactionsWidget.h"
 
 /// Runs the main window offscreen with fake charge points and checks the list behaviour.
@@ -51,6 +54,11 @@ class TstGui : public QObject
     }
 
 private slots:
+    void initTestCase()
+    {
+        Theme::apply(*qobject_cast<QApplication *>(QCoreApplication::instance()));
+    }
+
     void pruneDialogBuildsFilterAndCounts()
     {
         Database db;
@@ -187,10 +195,12 @@ private slots:
         QCOMPARE(table->model()->index(2, 0).data().toString(), QString("OLD-1"));
         QCOMPARE(table->model()->index(2, 1).data().toString(), QString("Disconnected"));
 
-        // Colors: connected = green, faulted = red, offline rows are muted.
-        QCOMPARE(table->model()->index(0, 1).data(Qt::ForegroundRole).value<QColor>(), QColor(46, 160, 67));
-        QCOMPARE(table->model()->index(1, 2).data(Qt::ForegroundRole).value<QColor>(), QColor(215, 58, 73));
-        QVERIFY(table->model()->index(2, 1).data(Qt::ForegroundRole).value<QColor>() != QColor(46, 160, 67));
+        // Status dots next to the text; faulted is red, offline rows are muted.
+        QVERIFY(!table->model()->index(0, 1).data(Qt::DecorationRole).value<QPixmap>().isNull());
+        QVERIFY(!table->model()->index(1, 2).data(Qt::DecorationRole).value<QPixmap>().isNull());
+        QVERIFY(!table->model()->index(0, 1).data(Qt::ForegroundRole).isValid());
+        QCOMPARE(table->model()->index(1, 2).data(Qt::ForegroundRole).value<QColor>(), Theme::Error);
+        QCOMPARE(table->model()->index(2, 1).data(Qt::ForegroundRole).value<QColor>(), Theme::DarkGrey);
 
         QVERIFY(window.statusBar()->findChild<QLabel *>()->text().contains("2 of 3 charge points connected"));
 

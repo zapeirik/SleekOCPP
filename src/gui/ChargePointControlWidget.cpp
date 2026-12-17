@@ -3,8 +3,6 @@
 #include <QComboBox>
 #include <QDateTime>
 #include <QDoubleSpinBox>
-#include <QFontDatabase>
-#include <QGuiApplication>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -22,6 +20,7 @@
 #include "core/CentralSystem.h"
 #include "core/ChargePointCommands.h"
 #include "core/db/Database.h"
+#include "gui/Theme.h"
 
 namespace {
 
@@ -31,6 +30,17 @@ QGroupBox *group(const QString &title, QFormLayout **form)
     auto *box = new QGroupBox(title);
     *form = new QFormLayout(box);
     return box;
+}
+
+/// Buttons at their natural width, left-aligned with the input column (a full-width button is too loud).
+QHBoxLayout *buttonRow(std::initializer_list<QPushButton *> buttons)
+{
+    auto *row = new QHBoxLayout;
+    row->setSpacing(8);
+    for (QPushButton *b : buttons)
+        row->addWidget(b);
+    row->addStretch(1);
+    return row;
 }
 
 QSpinBox *spin(int min, int max, int value = 0)
@@ -48,10 +58,13 @@ ChargePointControlWidget::ChargePointControlWidget(CentralSystem *centralSystem,
 {
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(8);
 
     // The forms can be taller than the tab, so they scroll; the result stays visible below.
     auto *page = new QWidget;
     auto *pageLayout = new QVBoxLayout(page);
+    pageLayout->setContentsMargins(0, 0, 12, 0);
+    pageLayout->setSpacing(4);
     m_idTag = new QLineEdit(defaultIdTag);
     m_idTag->setObjectName("idTag");
     pageLayout->addWidget(buildChargingGroup());
@@ -71,7 +84,7 @@ ChargePointControlWidget::ChargePointControlWidget(CentralSystem *centralSystem,
     m_resultDetails = new QPlainTextEdit;
     m_resultDetails->setReadOnly(true);
     m_resultDetails->setMaximumHeight(90);
-    { QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont); mono.setPointSizeF(QGuiApplication::font().pointSizeF()); m_resultDetails->setFont(mono); }
+    m_resultDetails->setFont(Theme::monoFont());
     m_resultDetails->hide();
     outer->addWidget(m_result);
     outer->addWidget(m_resultDetails);
@@ -88,7 +101,7 @@ void ChargePointControlWidget::setChargePoint(const QString &chargePointId)
 {
     m_id = chargePointId;
     setEnabled(!m_id.isEmpty());
-    m_result->clear();
+    Theme::clearOutcome(m_result);
     m_resultDetails->hide();
     refreshTransactionId();
 }
@@ -111,13 +124,14 @@ QWidget *ChargePointControlWidget::buildChargingGroup()
     m_startConnector->setSpecialValueText("any");
     m_transactionId = spin(0, 2000000000);
     auto *start = new QPushButton("Start charging");
+    Theme::setPrimary(start); // the one orange action of this tab
     auto *stop = new QPushButton("Stop charging");
     m_idTag->setToolTip("idTag sent in RemoteStartTransaction. Entered per start.");
     form->addRow("idTag", m_idTag);
     form->addRow("Connector", m_startConnector);
-    form->addRow(start);
+    form->addRow(QString(), buttonRow({start}));
     form->addRow("Transaction id", m_transactionId);
-    form->addRow(stop);
+    form->addRow(QString(), buttonRow({stop}));
 
     connect(start, &QPushButton::clicked, this, [this] {
         const QString tag = m_idTag->text().trimmed();
@@ -173,10 +187,7 @@ QWidget *ChargePointControlWidget::buildProfileGroup()
     form->addRow("Duration", m_duration);
     auto *set = new QPushButton("Send SetChargingProfile");
     auto *clear = new QPushButton("Clear all profiles");
-    auto *buttons = new QHBoxLayout;
-    buttons->addWidget(set);
-    buttons->addWidget(clear);
-    form->addRow(buttons);
+    form->addRow(QString(), buttonRow({set, clear}));
 
     connect(set, &QPushButton::clicked, this, [this] {
         // A TxProfile applies to one transaction; use the one in the stop form.
@@ -247,12 +258,12 @@ QWidget *ChargePointControlWidget::buildRawGroup()
     m_rawAction->setPlaceholderText("Action, e.g. GetLocalListVersion");
     m_rawPayload = new QPlainTextEdit("{}");
     m_rawPayload->setObjectName("rawPayload");
-    { QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont); mono.setPointSizeF(QGuiApplication::font().pointSizeF()); m_rawPayload->setFont(mono); }
+    m_rawPayload->setFont(Theme::monoFont());
     m_rawPayload->setMaximumHeight(80);
     auto *send = new QPushButton("Send");
     form->addRow("Action", m_rawAction);
     form->addRow("Payload", m_rawPayload);
-    form->addRow(send);
+    form->addRow(QString(), buttonRow({send}));
 
     connect(send, &QPushButton::clicked, this, [this] {
         const QString action = m_rawAction->text().trimmed();
@@ -301,8 +312,7 @@ QJsonObject ChargePointControlWidget::buildChargingProfile(int profileId, int st
 /// Shows the latest answer under the forms. @p details (optional) is the payload text.
 void ChargePointControlWidget::showOutcome(const QString &what, bool ok, const QString &details)
 {
-    m_result->setStyleSheet(ok ? "color: #2ea043;" : "color: #d73a49;");
-    m_result->setText(what);
+    Theme::showOutcome(m_result, what, ok);
     const bool hasDetails = !details.isEmpty() && details != "{}";
     m_resultDetails->setPlainText(details);
     m_resultDetails->setVisible(hasDetails);

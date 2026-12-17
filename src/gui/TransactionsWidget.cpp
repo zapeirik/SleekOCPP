@@ -65,6 +65,8 @@ TransactionsWidget::TransactionsWidget(CentralSystem *centralSystem, bool showCh
     : QWidget(parent), m_cs(centralSystem), m_allChargers(showChargePointColumn)
 {
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, showChargePointColumn ? 0 : 12, 0, 0);
+    layout->setSpacing(8);
     m_table = new QTableWidget(0, ColumnCount, this);
     m_table->setObjectName("transactionsTable");
     m_table->setHorizontalHeaderLabels({"Id", "Charge point", "Connector", "idTag", "Started", "Stopped",
@@ -80,7 +82,8 @@ TransactionsWidget::TransactionsWidget(CentralSystem *centralSystem, bool showCh
     // Details of the selected transaction: summary text and its meter values.
     auto *details = new QWidget(this);
     auto *detailsLayout = new QVBoxLayout(details);
-    detailsLayout->setContentsMargins(0, 0, 0, 0);
+    detailsLayout->setContentsMargins(0, 4, 0, 0);
+    detailsLayout->setSpacing(8);
     m_detailSummary = new QLabel(details);
     m_detailSummary->setObjectName("transactionSummary");
     m_detailSummary->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -104,6 +107,7 @@ TransactionsWidget::TransactionsWidget(CentralSystem *centralSystem, bool showCh
     showDetails();
 
     m_summary = new QLabel(this);
+    m_summary->setProperty("role", "hint");
     layout->addWidget(m_summary);
 
     m_refreshTimer.setSingleShot(true);

@@ -70,9 +70,24 @@ if(SLEEKOCPP_BUILD_GUI)
         gui/MessagePruneDialog.cpp
         gui/TransactionsWidget.h
         gui/TransactionsWidget.cpp
+        gui/Theme.h
+        gui/Theme.cpp
+        gui/WindowChrome.h
+        gui/WindowChrome.cpp
     )
     target_include_directories(sleekocpp_gui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(sleekocpp_gui PUBLIC sleekocpp_core Qt6::Widgets)
+
+    # Arrow images for the style sheet (12 px chevrons, 1x and 2x).
+    file(GLOB THEME_IMAGES ${CMAKE_CURRENT_SOURCE_DIR}/gui/theme/*.png)
+    qt_add_resources(sleekocpp_gui theme PREFIX /theme BASE ${CMAKE_CURRENT_SOURCE_DIR}/gui/theme FILES ${THEME_IMAGES})
+
+    # Official Zaptec logo for the header, if present (assets/brand/zaptec-logo.svg or .png, from brand.zaptec.com).
+    # Without it the header shows a labelled placeholder; the logo is never redrawn.
+    file(GLOB BRAND_LOGO ${CMAKE_SOURCE_DIR}/assets/brand/zaptec-logo.svg ${CMAKE_SOURCE_DIR}/assets/brand/zaptec-logo.png)
+    if(BRAND_LOGO)
+        qt_add_resources(sleekocpp_gui brand PREFIX /brand BASE ${CMAKE_SOURCE_DIR}/assets/brand FILES ${BRAND_LOGO})
+    endif()
 
     target_link_libraries(sleekocpp PRIVATE sleekocpp_gui)
     target_compile_definitions(sleekocpp PRIVATE SLEEKOCPP_HAS_GUI)

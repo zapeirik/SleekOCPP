@@ -17,6 +17,7 @@
 #include <QApplication>
 #include <QIcon>
 #include "gui/MainWindow.h"
+#include "gui/Theme.h"
 #endif
 
 /**
@@ -39,6 +40,7 @@ int main(int argc, char *argv[])
 #ifdef SLEEKOCPP_HAS_GUI
     if (!headless) {
         app = std::make_unique<QApplication>(argc, argv);
+        Theme::apply(*static_cast<QApplication *>(app.get()));
         QApplication::setWindowIcon(QIcon(":/icons/icon_512x512.png"));
     }
 #endif
